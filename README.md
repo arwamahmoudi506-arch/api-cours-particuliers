@@ -1,58 +1,142 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# api-cours-particuliers
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+## Description
 
-## About Laravel
+API REST pour publier et trouver des cours particuliers. Un professeur se connecte, reçoit un jeton et publie ses leçons : matière, prix par heure, durée, nombre de places, date de début, en ligne ou en présentiel, et niveaux visés (primaire, collège, lycée…). Tout le monde peut consulter les leçons et les filtrer par matière ; seul le professeur qui a publié une leçon peut la modifier ou la supprimer.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Projet réalisé avec Laravel 13, Sanctum et Pest, sur SQLite.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Les quatre rôles
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+| Rôle | Équivalent Mini-CMS | Modèle de ce projet |
+|---|---|---|
+| Propriétaire | auteur (`User`) | professeur (`User`) |
+| Ressource principale | `Post` | `Lecon` (table `lecons`) |
+| Ressource parente | `Category` | `Matiere` (table `matieres`) : mathématiques, physique-chimie, anglais, programmation |
+| Étiquette | `Tag` | `Niveau` (table `niveaux`) : primaire, collège, lycée, université, adulte |
 
-## Learning Laravel
+Colonnes métier d'une leçon : `titre`, `description`, `prix_heure` (décimal, `min:0`), `duree_minutes` (entier, `min:15`), `places` (entier, `min:1`), `date_debut` (date, déclarée dans `casts()`), `en_ligne` (booléen, déclaré dans `casts()`). Les leçons et les niveaux sont reliés par la table pivot `lecon_niveau`.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Installation
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Prérequis : PHP 8.3 ou plus, Composer 2 et Git. Le projet n'a pas de pages : npm n'est pas nécessaire.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+### Bash
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+git clone https://github.com/arwamahmoudi506-arch/api-cours-particuliers.git
+cd api-cours-particuliers
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate:fresh --seed
+php artisan test
+php artisan serve
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+### PowerShell
 
-## Contributing
+```powershell
+git clone https://github.com/arwamahmoudi506-arch/api-cours-particuliers.git
+cd api-cours-particuliers
+composer install
+copy .env.example .env
+php artisan key:generate
+php artisan migrate:fresh --seed
+php artisan test
+php artisan serve
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Si Artisan demande de créer le fichier `database/database.sqlite`, répondez `yes`. L'API répond ensuite sur `http://localhost:8000/api`.
 
-## Code of Conduct
+## Comptes de test
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Créés par le seeder (`php artisan migrate:fresh --seed`), avec 4 matières, 5 niveaux et 24 leçons :
 
-## Security Vulnerabilities
+| Professeur | E-mail | Mot de passe |
+|---|---|---|
+| Leila Ben Salah | `leila@example.com` | `password` |
+| Karim Trabelsi | `karim@example.com` | `password` |
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Endpoints
 
-## License
+Toutes les requêtes envoient l'en-tête `Accept: application/json`.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+| # | Méthode | URI | Accès | Codes |
+|---|---|---|---|---|
+| 1 | POST | `/api/login` | public, renvoie un jeton | 201, 422 |
+| 2 | POST | `/api/logout` | jeton | 204, 401 |
+| 3 | GET | `/api/lecons` | public, paginé (`?per_page=1..50`), filtre `?matiere=<slug>` | 200, 422 |
+| 4 | GET | `/api/lecons/{id}` | public | 200, 404 |
+| 5 | POST | `/api/lecons` | jeton ; le professeur connecté devient propriétaire ; `niveaux` = tableau d'identifiants | 201, 401, 422 |
+| 6 | PUT | `/api/lecons/{id}` | jeton + `LeconPolicy` (propriétaire uniquement) | 200, 401, 403, 404, 422 |
+| 7 | DELETE | `/api/lecons/{id}` | jeton + `LeconPolicy` (propriétaire uniquement) | 204, 401, 403, 404 |
+| 8 | GET | `/api/matieres` | public, avec `lecons_count` | 200 |
+| 9 | GET | `/api/matieres/{id}` | public, avec `lecons_count` | 200, 404 |
+
+Exemple de corps pour créer une leçon :
+
+```json
+{
+  "matiere_id": 1,
+  "titre": "Révisions du brevet",
+  "description": "Exercices corrigés sur les fractions.",
+  "prix_heure": 25,
+  "duree_minutes": 60,
+  "places": 4,
+  "date_debut": "2026-12-20 14:00:00",
+  "en_ligne": true,
+  "niveaux": [2, 3]
+}
+```
+
+## Authentification par jeton
+
+1. `POST /api/login` avec `{"email": "leila@example.com", "password": "password"}`.
+2. La réponse (201) contient `token` et `token_type: "Bearer"`.
+3. Chaque requête protégée envoie l'en-tête `Authorization: Bearer <token>`.
+4. `POST /api/logout` révoque ce jeton : il ne fonctionne plus ensuite (401).
+
+## Codes d'erreur
+
+| Code | Quand |
+|---|---|
+| 401 Unauthorized | requête protégée sans jeton, ou avec un jeton révoqué |
+| 403 Forbidden | modification ou suppression de la leçon d'un autre professeur |
+| 404 Not Found | leçon ou matière inexistante |
+| 422 Unprocessable Content | données invalides (messages en français dans `errors`), identifiants de connexion incorrects, ou matière inconnue dans `?matiere=` |
+
+## Exemple curl.exe
+
+Dans PowerShell, utilisez `curl.exe` (et non l'alias `curl`) :
+
+```powershell
+curl.exe -X POST http://localhost:8000/api/login -H "Accept: application/json" -H "Content-Type: application/json" -d "{\"email\":\"leila@example.com\",\"password\":\"password\"}"
+
+curl.exe -X POST http://localhost:8000/api/lecons -H "Accept: application/json" -H "Content-Type: application/json" -H "Authorization: Bearer <token>" -d "{\"matiere_id\":1,\"titre\":\"Revisions du brevet\",\"description\":\"Exercices corriges.\",\"prix_heure\":25,\"duree_minutes\":60,\"places\":4,\"date_debut\":\"2026-12-20 14:00\",\"niveaux\":[2,3]}"
+
+curl.exe -H "Accept: application/json" "http://localhost:8000/api/lecons?matiere=mathematiques"
+```
+
+## Collection Postman
+
+Fichier : [`docs/postman/api-cours-particuliers.postman_collection.json`](docs/postman/api-cours-particuliers.postman_collection.json) (Collection v2.1).
+
+- Variables de collection : `{{base_url}}` (`http://localhost:8000`), `{{token}}` (vide dans le fichier exporté) et `{{lecon_id}}`.
+- L'authentification Bearer `{{token}}` est définie sur la collection et héritée par les requêtes protégées.
+- Les requêtes de connexion enregistrent le jeton toutes seules (`pm.collectionVariables.set`), et « Créer une leçon » enregistre `lecon_id`.
+- Après `php artisan migrate:fresh --seed`, la collection s'exécute de bout en bout dans le Collection Runner : chaque requête vérifie son code (200, 201, 204, 401, 403, 404, 422).
+
+## Choix d'architecture
+
+### Pourquoi la ressource principale appartient-elle à l'utilisateur, et que protège la Policy ?
+
+La leçon est ce que le professeur crée et dont il est responsable : son prix, ses horaires et le nombre de places sont des engagements qu'il prend auprès des élèves. C'est donc elle qui porte `user_id`. `LeconPolicy` empêche un professeur de modifier ou de supprimer la leçon d'un collègue : sans elle, n'importe quel compte connecté pourrait baisser le prix d'un concurrent, changer sa date ou annuler son cours. La modification est vérifiée dans `authorize()` de `UpdateLeconRequest`, donc un professeur refusé reçoit 403 avant toute validation ; la suppression commence par `Gate::authorize('delete', $lecon)`.
+
+### À quel besoin réel d'un utilisateur de l'API répond le filtre ?
+
+Un élève ou un parent cherche presque toujours un cours dans une matière précise : « quels cours de mathématiques sont proposés ? ». `GET /api/lecons?matiere=mathematiques` répond directement à cette question au lieu de parcourir toutes les pages de la liste. Le slug est comparé exactement et validé avec `exists:matieres,slug` : une matière inconnue renvoie 422 avec un message clair plutôt qu'une liste vide trompeuse.
+
+### Quelle requête produirait un problème N+1 sans with(), et comment l'avez-vous évité ?
+
+`GET /api/lecons` : pour chaque leçon de la page, `LeconResource` affiche le nom du professeur, la matière et les niveaux. Sans chargement anticipé, une page de 10 leçons lancerait 1 requête pour la liste plus 3 requêtes par leçon (31 requêtes). `LeconController::index` utilise `Lecon::with('user', 'matiere', 'niveaux')`, ce qui fait 4 requêtes quelle que soit la taille de la page, et `MatiereController::index` compte les leçons avec `withCount('lecons')` dans la même requête. `Model::preventLazyLoading(! app()->isProduction())` dans `AppServiceProvider` lève une erreur en développement et dans les tests si une relation est lue sans avoir été chargée.
